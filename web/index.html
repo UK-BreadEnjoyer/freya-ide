@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Freya IDE</title>
+<link rel="stylesheet" href="cm/codemirror.min.css">
+<link rel="stylesheet" href="cm/dialog.min.css">
+<link rel="stylesheet" href="cm/darcula.min.css">
+<link rel="stylesheet" href="cm/idea.min.css">
+<style>
+:root{
+  --accent:#7c6cf0; --accent-soft:rgba(124,108,240,.18);
+  --bg:#2b2b2b; --bg2:#313335; --bg3:#3c3f41; --bg4:#45494a;
+  --panel:#2f3133; --editor:#2b2b2b; --text:#bbbbbb; --text-hi:#e8e8e8;
+  --muted:#8a8d8f; --border:#1e1f20; --border2:#4a4d4f;
+  --hover:#3a3d3f; --sel:#4b6eaf; --sel-soft:rgba(75,110,175,.35);
+  --ok:#6aab73; --warn:#d8a13a; --err:#e06c60; --dirty:#d8a13a;
+  --shadow:0 10px 34px rgba(0,0,0,.55); --radius:8px;
+  --top-h:44px; --status-h:26px; --strip-w:44px; --left-w:270px; --right-w:380px; --bottom-h:190px;
+}
+html[data-theme="light"]{
+  --bg:#f2f2f2; --bg2:#e8e8e8; --bg3:#ffffff; --bg4:#e0e0e0;
+  --panel:#f7f7f7; --editor:#ffffff; --text:#333333; --text-hi:#111111;
+  --muted:#777777; --border:#c9c9c9; --border2:#d5d5d5;
+  --hover:#e4e9f2; --sel:#cfe0f5; --sel-soft:rgba(80,130,200,.18);
+  --shadow:0 10px 34px rgba(0,0,0,.22);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{height:100%; margin:0}
+body{font:13px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;
+  background:var(--bg); color:var(--text); overflow:hidden; display:flex; flex-direction:column}
+button{font:inherit; color:inherit; background:none; border:0; cursor:pointer}
+input,select,textarea{font:inherit; color:var(--text-hi); background:var(--bg3);
+  border:1px solid var(--border2); border-radius:6px; padding:7px 9px; outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft)}
+::-webkit-scrollbar{width:10px;height:10px} ::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:5px;border:2px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+.ic{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ic.sm{width:14px;height:14px}
+
+/* ---------- top bar ---------- */
+#topbar{height:var(--top-h);flex:0 0 auto;display:flex;align-items:center;gap:2px;
+  background:var(--bg2);border-bottom:1px solid var(--border);padding:0 8px;z-index:60;position:relative}
+#logo{display:flex;align-items:center;gap:8px;padding:0 8px 0 2px;color:var(--text-hi);font-weight:600;white-space:nowrap}
+#logo .mark{width:24px;height:24px;border-radius:6px;background:linear-gradient(135deg,var(--accent),#4b6eaf);
+  display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700}
+#logo small{color:var(--muted);font-weight:400}
+.menu-btn{padding:7px 10px;border-radius:6px;color:var(--text);min-height:34px}
+.menu-btn:hover,.menu-btn.open{background:var(--hover);color:var(--text-hi)}
+#toolbar{margin-left:auto;display:flex;align-items:center;gap:2px}
+.tbtn{width:36px;height:36px;display:grid;place-items:center;border-radius:6px;color:var(--text);position:relative}
+.tbtn:hover{background:var(--hover);color:var(--text-hi)} .tbtn.on{color:var(--accent);background:var(--accent-soft)}
+.tbtn:disabled{opacity:.35;cursor:default}.tbtn:disabled:hover{background:none;color:var(--text)}
+.tsep{width:1px;height:22px;background:var(--border2);margin:0 5px}
+#menu-pop{position:fixed;z-index:200;min-width:230px;background:var(--bg3);border:1px solid var(--border2);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:5px;display:none}
+#menu-pop.show{display:block}
+.mi{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:8px 10px;border-radius:5px;min-height:36px;color:var(--text)}
+.mi:hover:not(:disabled){background:var(--sel-soft);color:var(--text-hi)} .mi:disabled{opacity:.4;cursor:default}
+.mi .k{margin-left:auto;color:var(--muted);font-size:11px;padding-left:18px}
+.mi-sep{height:1px;background:var(--border2);margin:5px 4px}
+
+/* ---------- update banner ---------- */
+#update-banner{display:none;align-items:center;gap:12px;padding:8px 14px;flex:0 0 auto;
+  background:var(--accent-soft);border-bottom:1px solid var(--accent);color:var(--text-hi)}
+#update-banner.show{display:flex} #update-banner .sp{flex:1}
+
+/* ---------- main layout ---------- */
+#main{flex:1;display:flex;min-height:0}
+.panel{background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
+.panel-head{height:36px;flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:0 6px 0 12px;
+  border-bottom:1px solid var(--border);color:var(--text-hi);font-size:11px;font-weight:600;
+  letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.panel-head .sp{flex:1}
+.hbtn{width:30px;height:30px;display:grid;place-items:center;border-radius:5px;color:var(--muted)}
+.hbtn:hover{background:var(--hover);color:var(--text-hi)}
+#left{width:var(--left-w);flex:0 0 auto;border-right:1px solid var(--border)}
+#left.hidden,#right.hidden,#bottom.hidden{display:none}
+#proj-name{text-transform:none;letter-spacing:0;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+#tree{flex:1;overflow:auto;padding:5px 4px 20px}
+.tree-empty{padding:18px 14px;color:var(--muted);text-align:center}
+.tnode{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:5px;cursor:pointer;
+  white-space:nowrap;min-height:30px;color:var(--text)}
+.tnode:hover{background:var(--hover)} .tnode.sel{background:var(--sel-soft);color:var(--text-hi)}
+.tnode .chev{width:14px;height:14px;color:var(--muted);transition:transform .12s;flex:0 0 auto}
+.tnode.open>.chev{transform:rotate(90deg)} .tnode .chev.leaf{visibility:hidden}
+.tnode .fic{width:16px;height:16px;flex:0 0 auto}
+.tnode .nm{overflow:hidden;text-overflow:ellipsis}
+.tnode .dot{width:7px;height:7px;border-radius:50%;background:var(--dirty);flex:0 0 auto;margin-left:auto}
+.tkids{margin-left:15px;border-left:1px solid var(--border2);padding-left:3px}
+.tkids.closed{display:none}
+.f-js{color:#e8c547}.f-html{color:#e06c4a}.f-css{color:#5a9bd4}.f-json{color:#c9a86a}
+.f-md{color:#9db4c8}.f-java{color:#e08a4a}.f-dir{color:#c9a86a}.f-def{color:var(--muted)}
+
+/* centre */
+#centre{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--editor)}
+#tabs{height:38px;flex:0 0 auto;display:flex;align-items:stretch;overflow-x:auto;overflow-y:hidden;
+  background:var(--bg2);border-bottom:1px solid var(--border);scrollbar-width:thin}
+#tabs::-webkit-scrollbar{height:4px}
+.tab{display:flex;align-items:center;gap:7px;padding:0 6px 0 12px;cursor:pointer;white-space:nowrap;
+  color:var(--muted);border-right:1px solid var(--border);position:relative;min-height:38px}
+.tab:hover{color:var(--text)} .tab.active{background:var(--editor);color:var(--text-hi)}
+.tab.active::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--accent)}
+.tab .x{width:22px;height:22px;display:grid;place-items:center;border-radius:4px;color:var(--muted)}
+.tab .x:hover{background:var(--hover);color:var(--text-hi)}
+.tab .dot{width:8px;height:8px;border-radius:50%;background:var(--dirty);flex:0 0 auto}
+#editor-wrap{flex:1;min-height:0;position:relative}
+#editor-wrap .CodeMirror{position:absolute;inset:0;height:100%;font-family:"JetBrains Mono",ui-monospace,
+  "Cascadia Code",Consolas,"DejaVu Sans Mono",monospace;line-height:1.55}
+.CodeMirror-gutters{background:var(--editor)!important;border-right:1px solid var(--border)!important}
+html[data-theme="dark"] .CodeMirror{background:var(--editor)}
+#welcome{position:absolute;inset:0;overflow:auto;display:none;padding:34px 22px;background:var(--editor)}
+#welcome.show{display:block}
+.wel{max-width:640px;margin:0 auto}
+.wel h1{font-size:30px;margin:6px 0 2px;color:var(--text-hi);font-weight:600}
+.wel h1 .mark{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:9px;vertical-align:-6px;
+  background:linear-gradient(135deg,var(--accent),#4b6eaf);color:#fff;font-size:20px;margin-right:10px}
+.wel .sub{color:var(--muted);margin:0 0 26px 48px}
+.wel h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:26px 0 10px}
+.wel-actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:7px;min-height:42px;
+  background:var(--bg3);border:1px solid var(--border2);color:var(--text-hi)}
+.btn:hover{border-color:var(--accent)} .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.1)} .btn.danger:hover{border-color:var(--err);color:var(--err)}
+.btn:disabled{opacity:.45;cursor:default}
+.proj-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:8px;
+  border:1px solid var(--border2);background:var(--panel);margin-bottom:8px;color:var(--text)}
+.proj-card:hover{border-color:var(--accent)} .proj-card .t{color:var(--text-hi);font-weight:600}
+.proj-card .d{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj-card .grow{flex:1;min-width:0}
+
+/* bottom panel */
+#bottom{height:var(--bottom-h);flex:0 0 auto;border-top:1px solid var(--border);background:var(--panel)}
+.btab{padding:6px 12px;border-radius:5px;color:var(--muted);text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
+.btab:hover{color:var(--text-hi)} .btab.on{color:var(--text-hi);background:var(--hover)}
+.btab .badge{background:var(--err);color:#fff;border-radius:8px;padding:0 6px;font-size:10px;margin-left:5px}
+#console,#problems{flex:1;overflow:auto;padding:8px 14px;font-family:ui-monospace,Consolas,monospace;
+  font-size:12px;line-height:1.6;user-select:text}
+#problems{display:none}
+.log-line{white-space:pre-wrap;word-break:break-word}
+.log-line .ts{color:var(--muted)} .log-ok{color:var(--ok)} .log-err{color:var(--err)} .log-warn{color:var(--warn)}
+.prob{display:flex;gap:9px;padding:5px 6px;border-radius:5px;cursor:pointer}
+.prob:hover{background:var(--hover)} .prob .sev{color:var(--err);flex:0 0 auto}
+.prob-none{color:var(--muted);padding:6px}
+
+/* right panel + strip */
+#right{width:var(--right-w);flex:0 0 auto;border-left:1px solid var(--border)}
+#strip{width:var(--strip-w);flex:0 0 auto;background:var(--bg2);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px}
+.strip-btn{width:38px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;border-radius:7px;color:var(--muted);font-size:9px}
+.strip-btn:hover{background:var(--hover);color:var(--text-hi)}
+.strip-btn.on{color:var(--accent);background:var(--accent-soft)}
+.rpane{flex:1;overflow:auto;display:none;flex-direction:column;min-height:0}
+.rpane.show{display:flex}
+.rpane .pad{padding:12px}
+.rpane h3{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:16px 0 8px}
+.rpane h3:first-child{margin-top:0}
+.row{display:flex;gap:8px;align-items:center} .row.wrap{flex-wrap:wrap}
+.row select,.row input{flex:1;min-width:0}
+.list-item{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:7px;width:100%;
+  text-align:left;color:var(--text)}
+.list-item:hover{background:var(--hover)} .list-item .grow{flex:1;min-width:0}
+.list-item .t{color:var(--text-hi);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list-item .d{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{font-size:10px;padding:1px 8px;border-radius:9px;border:1px solid var(--border2);color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--ok);border-color:var(--ok)} .pill.err{color:var(--err);border-color:var(--err)}
+.pill.run{color:var(--warn);border-color:var(--warn)}
+.empty-note{color:var(--muted);padding:14px 6px;text-align:center}
+
+/* preview */
+#pv-controls{padding:10px 12px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
+#pv-stage{flex:1;overflow:hidden;position:relative;background:
+  repeating-conic-gradient(var(--bg2) 0% 25%,var(--panel) 0% 50%) 0 0/22px 22px}
+#pv-frame-wrap{position:absolute;left:50%;top:50%;transform-origin:center center;background:#fff;
+  box-shadow:var(--shadow);border-radius:4px;overflow:hidden}
+#pv-frame{border:0;display:block;background:#fff}
+#pv-dims{padding:7px 12px;border-top:1px solid var(--border);color:var(--muted);text-align:center;font-size:12px}
+
+/* status bar */
+#statusbar{height:var(--status-h);flex:0 0 auto;display:flex;align-items:center;gap:2px;padding:0 8px;
+  background:var(--bg2);border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);
+  overflow:hidden;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:4px}
+button.st:hover{background:var(--hover);color:var(--text-hi)}
+#st-msg{flex:1;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#st-msg.err{color:var(--err)} #st-msg.ok{color:var(--ok)}
+
+/* dialogs */
+#modal-back{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300;display:none;
+  align-items:center;justify-content:center;padding:18px}
+#modal-back.show{display:flex}
+#modal{background:var(--bg3);border:1px solid var(--border2);border-radius:12px;box-shadow:var(--shadow);
+  width:min(560px,100%);max-height:min(86vh,760px);display:flex;flex-direction:column;overflow:hidden}
+#modal-head{display:flex;align-items:center;padding:15px 18px 10px;color:var(--text-hi);font-size:16px;font-weight:600}
+#modal-head .sp{flex:1}
+#modal-body{padding:4px 18px 14px;overflow:auto}
+#modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:12px 18px;border-top:1px solid var(--border)}
+.field{margin:12px 0}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%}
+.field .hint{color:var(--muted);font-size:11.5px;margin-top:4px}
+.set-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.set-row .grow{flex:1}.set-row .t{color:var(--text-hi)} .set-row .d{color:var(--muted);font-size:12px}
+.switch{width:46px;height:26px;border-radius:13px;background:var(--bg4);position:relative;flex:0 0 auto;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.switch.on{background:var(--accent)} .switch.on::after{left:23px}
+input[type=color]{width:46px;height:34px;padding:2px;cursor:pointer}
+input[type=range]{accent-color:var(--accent)}
+.pick-list{max-height:46vh;overflow:auto;border:1px solid var(--border2);border-radius:8px;padding:4px}
+.spinner{width:16px;height:16px;border:2px solid var(--border2);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:-3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#toast{position:fixed;bottom:calc(var(--status-h) + 14px);left:50%;transform:translateX(-50%) translateY(16px);
+  background:var(--bg3);border:1px solid var(--border2);color:var(--text-hi);padding:10px 18px;border-radius:9px;
+  box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.2s;z-index:400;max-width:88vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+
+/* narrow / phone */
+@media (max-width:820px){
+  :root{--left-w:min(78vw,300px);--right-w:min(88vw,420px)}
+  #left,#right{position:fixed;top:var(--top-h);bottom:var(--status-h);z-index:80;box-shadow:var(--shadow)}
+  #left{left:0} #right{right:var(--strip-w)}
+  #logo small,.menu-btn{padding:7px 6px} #logo .word{display:none}
+  .wel .sub{margin-left:0}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 5 4 4-4 4"/><path d="M20 9h-9a7 7 0 0 0 0 14h3"/></symbol>
+<symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M6 7.5v9M18 9.5c0 5-7 3.5-10 6"/></symbol>
+<symbol id="i-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M2 12h6.5M15.5 12H22"/></symbol>
+<symbol id="i-pull" viewBox="0 0 24 24"><path d="M12 3v11m0 0 4.5-4.5M12 14 7.5 9.5"/><path d="M4 17v3h16v-3"/></symbol>
+<symbol id="i-push" viewBox="0 0 24 24"><path d="M12 14V3m0 0L7.5 7.5M12 3l4.5 4.5"/><path d="M4 17v3h16v-3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4.5h-4.5"/></symbol>
+<symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h5"/></symbol>
+<symbol id="i-actions" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l6-3.5z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m13.5 6.5 3 3"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v11m0 0 4.5-4.5M12 14 7.5 9.5"/><path d="M4 20h16"/></symbol>
+<symbol id="i-merge" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M6 7.5v9M18 16.5c0-6-8-4-10.5-7"/></symbol>
+<symbol id="i-panel-l" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9.5 4v16"/></symbol>
+<symbol id="i-panel-b" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18"/></symbol>
+<symbol id="i-panel-r" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14.5 4v16"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9Z"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.4v.1"/></symbol>
+</defs></svg>
+
+<header id="topbar">
+  <div id="logo"><span class="mark">F</span><span class="word">Freya IDE</span><small id="logo-ver"></small></div>
+  <nav id="menus" aria-label="Menus"></nav>
+  <div id="toolbar"></div>
+</header>
+
+<div id="update-banner" role="status">
+  <svg class="ic"><use href="#i-download"/></svg>
+  <span id="update-text"></span><span class="sp"></span>
+  <button class="btn primary" id="update-download" style="min-height:36px;padding:6px 14px">Download</button>
+  <button class="hbtn" id="update-dismiss" title="Dismiss"><svg class="ic"><use href="#i-x"/></svg></button>
+</div>
+
+<div id="main">
+  <aside id="left" class="panel">
+    <div class="panel-head"><span id="proj-name">Project</span><span class="sp"></span>
+      <button class="hbtn" id="tree-new-file" title="New file"><svg class="ic sm"><use href="#i-plus"/></svg></button>
+      <button class="hbtn" id="tree-refresh" title="Refresh / pull"><svg class="ic sm"><use href="#i-refresh"/></svg></button>
+      <button class="hbtn" id="left-close" title="Hide project panel"><svg class="ic sm"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="tree"></div>
+  </aside>
+
+  <section id="centre">
+    <div id="tabs" role="tablist"></div>
+    <div id="editor-wrap">
+      <textarea id="editor" aria-label="Editor"></textarea>
+      <div id="welcome"></div>
+    </div>
+    <div id="bottom" class="panel">
+      <div class="panel-head">
+        <button class="btab on" id="btab-console">Console</button>
+        <button class="btab" id="btab-problems">Problems<span class="badge" id="prob-badge" style="display:none"></span></button>
+        <span class="sp"></span>
+        <button class="hbtn" id="console-clear" title="Clear console"><svg class="ic sm"><use href="#i-trash"/></svg></button>
+        <button class="hbtn" id="bottom-close" title="Hide bottom panel"><svg class="ic sm"><use href="#i-x"/></svg></button>
+      </div>
+      <div id="console"></div>
+      <div id="problems"></div>
+    </div>
+  </section>
+
+  <aside id="right" class="panel hidden">
+    <div class="panel-head"><span id="right-title">Preview</span><span class="sp"></span>
+      <button class="hbtn" id="right-close" title="Hide panel"><svg class="ic sm"><use href="#i-x"/></svg></button>
+    </div>
+
+    <div class="rpane" id="pane-preview">
+      <div id="pv-controls">
+        <div class="row"><select id="pv-device" aria-label="Device"></select>
+          <button class="btn" id="pv-reload" title="Reload preview" style="min-height:38px;padding:6px 12px"><svg class="ic sm"><use href="#i-refresh"/></svg></button></div>
+        <div class="row"><select id="pv-source" aria-label="Preview source">
+            <option value="file">Open HTML file</option><option value="url">URL</option></select>
+          <input id="pv-url" placeholder="https://example.com" style="display:none"></div>
+      </div>
+      <div id="pv-stage"><div id="pv-frame-wrap"><iframe id="pv-frame" title="Device preview"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe></div></div>
+      <div id="pv-dims"></div>
+    </div>
+
+    <div class="rpane" id="pane-git"><div class="pad" id="git-body"></div></div>
+    <div class="rpane" id="pane-actions"><div class="pad" id="actions-body"></div></div>
+  </aside>
+
+  <nav id="strip" aria-label="Tool windows">
+    <button class="strip-btn" data-pane="preview" title="Device preview"><svg class="ic"><use href="#i-eye"/></svg>Preview</button>
+    <button class="strip-btn" data-pane="git" title="Git"><svg class="ic"><use href="#i-branch"/></svg>Git</button>
+    <button class="strip-btn" data-pane="actions" title="GitHub Actions"><svg class="ic"><use href="#i-actions"/></svg>Actions</button>
+  </nav>
+</div>
+
+<footer id="statusbar">
+  <button class="st" id="st-branch" title="Branch"><svg class="ic sm"><use href="#i-branch"/></svg><span>—</span></button>
+  <span class="st" id="st-file">No file open</span>
+  <span id="st-msg"></span>
+  <span class="st" id="st-pos">Ln 1, Col 1</span>
+  <span class="st" id="st-lang">—</span>
+  <button class="st" id="st-update" title="Check for updates">v1.0</button>
+</footer>
+
+<div id="menu-pop" role="menu"></div>
+<div id="modal-back"><div id="modal" role="dialog" aria-modal="true">
+  <div id="modal-head"><span id="modal-title"></span><span class="sp"></span>
+    <button class="hbtn" id="modal-x" title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div id="modal-body"></div><div id="modal-foot"></div>
+</div></div>
+<div id="toast"></div>
+
+<script src="cm/codemirror.min.js"></script>
+<script src="cm/javascript.min.js"></script>
+<script src="cm/xml.min.js"></script>
+<script src="cm/css.min.js"></script>
+<script src="cm/htmlmixed.min.js"></script>
+<script src="cm/clike.min.js"></script>
+<script src="cm/markdown.min.js"></script>
+<script src="cm/searchcursor.min.js"></script>
+<script src="cm/search.min.js"></script>
+<script src="cm/dialog.min.js"></script>
+<script src="cm/closebrackets.min.js"></script>
+<script src="cm/matchbrackets.min.js"></script>
+<script>
+"use strict";
+const APP_VERSION = "1.0";
+const UPDATE_REPO = "UK-BreadEnjoyer/freya-ide";
+
+// ===PURE-START===
+(function () {
+  function parseSemver(v) {
+    const m = String(v == null ? "" : v).trim().replace(/^v/i, "")
+      .match(/^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/);
+    if (!m) return null;
+    return { major: +m[1], minor: +(m[2] || 0), patch: +(m[3] || 0),
+             pre: m[4] ? m[4].split(".") : [] };
+  }
+  // -1 if a<b, 0 if equal, 1 if a>b. Unparseable sorts below parseable.
+  function compareSemver(a, b) {
+    const pa = parseSemver(a), pb = parseSemver(b);
+    if (!pa && !pb) return 0; if (!pa) return -1; if (!pb) return 1;
+    for (const k of ["major", "minor", "patch"])
+      if (pa[k] !== pb[k]) return pa[k] < pb[k] ? -1 : 1;
+    if (!pa.pre.length && !pb.pre.length) return 0;
+    if (!pa.pre.length) return 1;            // release > prerelease
+    if (!pb.pre.length) return -1;
+    for (let i = 0; i < Math.max(pa.pre.length, pb.pre.length); i++) {
+      if (pa.pre[i] === undefined) return -1;
+      if (pb.pre[i] === undefined) return 1;
+      const na = /^\d+$/.test(pa.pre[i]), nb = /^\d+$/.test(pb.pre[i]);
+      if (na && nb) { if (+pa.pre[i] !== +pb.pre[i]) return +pa.pre[i] < +pb.pre[i] ? -1 : 1; }
+      else if (na !== nb) return na ? -1 : 1; // numeric < alphanumeric
+      else if (pa.pre[i] !== pb.pre[i]) return pa.pre[i] < pb.pre[i] ? -1 : 1;
+    }
+    return 0;
+  }
+  function isNewerVersion(latest, current) { return compareSemver(latest, current) > 0; }
+
+  // UTF-8 safe base64 (GitHub contents API). Works in browser and Node.
+  function b64EncodeUtf8(str) {
+    const bytes = new TextEncoder().encode(String(str));
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function b64DecodeUtf8(b64) {
+    const bin = atob(String(b64).replace(/\s+/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+
+  const MODES = {
+    js: { mode: "javascript", lang: "JavaScript" },
+    mjs: { mode: "javascript", lang: "JavaScript" },
+    cjs: { mode: "javascript", lang: "JavaScript" },
+    jsx: { mode: "javascript", lang: "JavaScript (JSX)" },
+    ts: { mode: { name: "javascript", typescript: true }, lang: "TypeScript" },
+    tsx: { mode: { name: "javascript", typescript: true }, lang: "TypeScript (TSX)" },
+    json: { mode: { name: "javascript", json: true }, lang: "JSON" },
+    html: { mode: "htmlmixed", lang: "HTML" },
+    htm: { mode: "htmlmixed", lang: "HTML" },
+    xml: { mode: "xml", lang: "XML" },
+    svg: { mode: "xml", lang: "SVG" },
+    css: { mode: "css", lang: "CSS" },
+    scss: { mode: "css", lang: "SCSS" },
+    java: { mode: "text/x-java", lang: "Java" },
+    kt: { mode: "text/x-kotlin", lang: "Kotlin" },
+    c: { mode: "text/x-csrc", lang: "C" },
+    h: { mode: "text/x-csrc", lang: "C header" },
+    cpp: { mode: "text/x-c++src", lang: "C++" },
+    cs: { mode: "text/x-csharp", lang: "C#" },
+    md: { mode: "markdown", lang: "Markdown" },
+    markdown: { mode: "markdown", lang: "Markdown" },
+    txt: { mode: null, lang: "Plain text" },
+    yml: { mode: null, lang: "YAML" }, yaml: { mode: null, lang: "YAML" },
+    gradle: { mode: null, lang: "Gradle" }, properties: { mode: null, lang: "Properties" },
+    sh: { mode: null, lang: "Shell" }, py: { mode: null, lang: "Python" }
+  };
+  function extOf(path) {
+    const name = String(path || "").split("/").pop() || "";
+    const i = name.lastIndexOf(".");
+    return i > 0 ? name.slice(i + 1).toLowerCase() : "";
+  }
+  function modeForPath(path) {
+    const name = (String(path || "").split("/").pop() || "").toLowerCase();
+    if (name === "dockerfile") return { mode: null, lang: "Dockerfile" };
+    if (name === ".gitignore") return { mode: null, lang: "Git ignore" };
+    return MODES[extOf(path)] || { mode: null, lang: "Plain text" };
+  }
+  function iconClassForPath(path) {
+    const e = extOf(path);
+    if (["js","mjs","cjs","jsx","ts","tsx"].includes(e)) return "f-js";
+    if (["html","htm"].includes(e)) return "f-html";
+    if (["css","scss"].includes(e)) return "f-css";
+    if (e === "json") return "f-json";
+    if (["md","markdown"].includes(e)) return "f-md";
+    if (["java","kt"].includes(e)) return "f-java";
+    return "f-def";
+  }
+  function isProbablyBinary(path) {
+    return ["png","jpg","jpeg","gif","webp","ico","apk","jar","zip","gz","pdf",
+      "mp3","mp4","wav","ogg","ttf","woff","woff2","class","so","bin","exe"]
+      .includes(extOf(path));
+  }
+
+  // Flat paths -> nested tree. Dirs first, then files, alphabetical.
+  // Node: {name, path, type:"dir"|"file", children:[]}
+  function buildTree(paths) {
+    const root = { name: "", path: "", type: "dir", children: [] };
+    const dirs = new Map([["", root]]);
+    const ensureDir = (dirPath) => {
+      if (dirs.has(dirPath)) return dirs.get(dirPath);
+      const parentPath = dirPath.includes("/") ? dirPath.slice(0, dirPath.lastIndexOf("/")) : "";
+      const parent = ensureDir(parentPath);
+      const node = { name: dirPath.split("/").pop(), path: dirPath, type: "dir", children: [] };
+      parent.children.push(node); dirs.set(dirPath, node);
+      return node;
+    };
+    for (const raw of paths || []) {
+      const p = String(raw).replace(/^\/+|\/+$/g, "");
+      if (!p) continue;
+      const slash = p.lastIndexOf("/");
+      const parent = ensureDir(slash >= 0 ? p.slice(0, slash) : "");
+      if (!parent.children.some(c => c.path === p))
+        parent.children.push({ name: p.split("/").pop(), path: p, type: "file", children: [] });
+    }
+    const sort = (n) => {
+      n.children.sort((a, b) =>
+        a.type !== b.type ? (a.type === "dir" ? -1 : 1)
+                          : a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      n.children.forEach(sort);
+    };
+    sort(root);
+    return root.children;
+  }
+
+  const DEVICES = [
+    { id: "flip7",       name: "Galaxy Z Flip7",              width: 360,  height: 880 },
+    { id: "tab-land",    name: "Galaxy Tab S9 Ultra (landscape)", width: 1600, height: 1000 },
+    { id: "tab-port",    name: "Galaxy Tab S9 Ultra (portrait)",  width: 1000, height: 1600 },
+    { id: "pixel8",      name: "Pixel 8",                     width: 412,  height: 915 },
+    { id: "phone",       name: "Generic phone",               width: 390,  height: 844 },
+    { id: "tablet",      name: "Generic tablet",              width: 1280, height: 800 }
+  ];
+  function deviceById(id) { return DEVICES.find(d => d.id === id) || DEVICES[0]; }
+  // Scale factor to fit device (w x h) inside stage, never upscale past 1.
+  function previewScale(device, stageW, stageH, pad) {
+    const p = pad == null ? 24 : pad;
+    if (!device || stageW <= p || stageH <= p) return 0.1;
+    return Math.min(1, (stageW - p) / device.width, (stageH - p) / device.height);
+  }
+
+  const THEMES = {
+    dark:  { id: "dark",  label: "Dark (Darcula)", cmTheme: "darcula" },
+    light: { id: "light", label: "Light",          cmTheme: "idea" }
+  };
+  const ACCENTS = ["#7c6cf0", "#4b6eaf", "#2e9e6b", "#d87a2e", "#c74b7c", "#2a9db8", "#b03a3a"];
+  function isValidAccent(c) { return /^#[0-9a-fA-F]{6}$/.test(String(c || "")); }
+  function accentSoft(hex, alpha) {
+    if (!isValidAccent(hex)) return "rgba(124,108,240,.18)";
+    const n = parseInt(hex.slice(1), 16);
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) +
+           "," + (alpha == null ? 0.18 : alpha) + ")";
+  }
+  function themeData(settings) {
+    const s = settings || {};
+    const theme = THEMES[s.theme] || THEMES.dark;
+    const accent = isValidAccent(s.accent) ? s.accent : ACCENTS[0];
+    return { theme: theme.id, cmTheme: theme.cmTheme, accent,
+             accentSoft: accentSoft(accent) };
+  }
+  function defaultSettings() {
+    return { theme: "dark", accent: ACCENTS[0], fontSize: 14, tabSize: 2,
+             lineNumbers: true, wordWrap: false,
+             showLeft: true, showBottom: true, showRight: false,
+             rightPane: "preview", device: "flip7" };
+  }
+  function normalizeSettings(raw) {
+    const d = defaultSettings(), s = Object.assign({}, d, raw || {});
+    if (!THEMES[s.theme]) s.theme = "dark";
+    if (!isValidAccent(s.accent)) s.accent = d.accent;
+    s.fontSize = Math.min(28, Math.max(9, +s.fontSize || d.fontSize));
+    s.tabSize = [2, 4, 8].includes(+s.tabSize) ? +s.tabSize : 2;
+    for (const k of ["lineNumbers", "wordWrap", "showLeft", "showBottom", "showRight"])
+      s[k] = !!s[k];
+    if (!["preview", "git", "actions"].includes(s.rightPane)) s.rightPane = "preview";
+    if (!DEVICES.some(x => x.id === s.device)) s.device = d.device;
+    return s;
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  // Simple problems check for an open file's content.
+  function checkProblems(path, content) {
+    const out = [], text = String(content == null ? "" : content);
+    if (extOf(path) === "json" && text.trim()) {
+      try { JSON.parse(text); }
+      catch (e) { out.push({ severity: "error", message: "Invalid JSON: " + e.message }); }
+    }
+    if (/\t/.test(text) && ["js","ts","json","css","html"].includes(extOf(path)))
+      out.push({ severity: "warning", message: "File contains tab characters." });
+    return out;
+  }
+
+  globalThis.FreyaIdeLogic = {
+    parseSemver, compareSemver, isNewerVersion,
+    b64EncodeUtf8, b64DecodeUtf8, extOf, modeForPath, iconClassForPath,
+    isProbablyBinary, buildTree, DEVICES, deviceById, previewScale,
+    THEMES, ACCENTS, isValidAccent, accentSoft, themeData,
+    defaultSettings, normalizeSettings, escapeHtml, checkProblems
+  };
+})();
+// ===PURE-END===
+</script>
+<script>
+"use strict";
+const L = globalThis.FreyaIdeLogic;
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = L.escapeHtml;
+const icon = (name, cls) => '<svg class="ic ' + (cls || "") + '"><use href="#i-' + name + '"/></svg>';
+const bridge = () => (typeof window !== "undefined" && window.FreyaIde) ? window.FreyaIde : null;
+
+/* ---------------- state ---------------- */
+let settings = loadSettings();
+let project = null;   // {type:"local",id,name} | {type:"github",owner,repo,branch,defaultBranch}
+let treePaths = [];   // flat file paths in current project
+let openDirs = new Set();
+let tabs = [];        // {path, doc, saved, sha}
+let activePath = null;
+let cm = null;
+let branchesCache = [], commitsCache = [], workflowsCache = [], runsCache = [];
+let updateInfo = null;
+
+function loadSettings() {
+  try { return L.normalizeSettings(JSON.parse(localStorage.getItem("freyaIde.settings") || "{}")); }
+  catch (e) { return L.normalizeSettings({}); }
+}
+function saveSettings() {
+  try { localStorage.setItem("freyaIde.settings", JSON.stringify(settings)); } catch (e) {}
+  applySettings();
+}
+function applySettings() {
+  const t = L.themeData(settings);
+  document.documentElement.dataset.theme = t.theme;
+  document.documentElement.style.setProperty("--accent", t.accent);
+  document.documentElement.style.setProperty("--accent-soft", t.accentSoft);
+  $("#left").classList.toggle("hidden", !settings.showLeft);
+  $("#bottom").classList.toggle("hidden", !settings.showBottom);
+  $("#right").classList.toggle("hidden", !settings.showRight);
+  $$(".strip-btn").forEach(b => b.classList.toggle("on",
+    settings.showRight && b.dataset.pane === settings.rightPane));
+  $$(".rpane").forEach(p => p.classList.toggle("show", p.id === "pane-" + settings.rightPane));
+  $("#right-title").textContent =
+    { preview: "Preview", git: "Git", actions: "Actions" }[settings.rightPane];
+  $$("[data-panel-btn]").forEach(b => b.classList.toggle("on",
+    !!settings[{ left: "showLeft", bottom: "showBottom", right: "showRight" }[b.dataset.panelBtn]]));
+  if (cm) {
+    cm.setOption("theme", t.cmTheme);
+    cm.setOption("lineNumbers", settings.lineNumbers);
+    cm.setOption("lineWrapping", settings.wordWrap);
+    cm.setOption("tabSize", settings.tabSize);
+    cm.setOption("indentUnit", settings.tabSize);
+    cm.getWrapperElement().style.fontSize = settings.fontSize + "px";
+    setTimeout(() => cm.refresh(), 0);
+  }
+  if (settings.showRight && settings.rightPane === "preview") requestAnimationFrame(fitPreview);
+}
+
+/* ---------------- token (never logged) ---------------- */
+function getToken() {
+  const b = bridge();
+  try {
+    if (b && typeof b.getToken === "function") return b.getToken() || "";
+  } catch (e) {}
+  try { return localStorage.getItem("freyaIde.token") || ""; } catch (e) { return ""; }
+}
+function setToken(tok) {
+  const b = bridge(), t = String(tok || "").trim();
+  try {
+    if (b && typeof b.saveToken === "function") { b.saveToken(t); return; }
+  } catch (e) { log("Could not save token in secure storage: " + e.message, "err"); return; }
+  try {
+    if (t) localStorage.setItem("freyaIde.token", t);
+    else localStorage.removeItem("freyaIde.token");
+  } catch (e) {}
+}
+
+/* ---------------- console / status / toast ---------------- */
+function log(msg, kind) {
+  const el = $("#console"), line = document.createElement("div");
+  line.className = "log-line" + (kind ? " log-" + kind : "");
+  const ts = new Date().toLocaleTimeString([], { hour12: false });
+  line.innerHTML = '<span class="ts">' + esc(ts) + "</span>  " + esc(msg);
+  el.appendChild(line);
+  while (el.children.length > 400) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+  if (kind === "err") setStatus(msg, "err");
+}
+function setStatus(msg, kind) {
+  const el = $("#st-msg");
+  el.textContent = msg || "";
+  el.className = kind || "";
+  el.id = "st-msg";
+}
+let toastTimer = 0;
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+function fail(prefix, e) {
+  const msg = prefix + ": " + (e && e.message ? e.message : String(e));
+  log(msg, "err"); toast(msg);
+}
+
+/* ---------------- modal dialogs ---------------- */
+let modalResolve = null;
+function showModal(title, bodyHtml, buttons) {
+  return new Promise(resolve => {
+    modalResolve = resolve;
+    $("#modal-title").textContent = title;
+    $("#modal-body").innerHTML = bodyHtml;
+    const foot = $("#modal-foot");
+    foot.innerHTML = "";
+    (buttons || [{ label: "Close", value: null }]).forEach(btn => {
+      const b = document.createElement("button");
+      b.className = "btn" + (btn.primary ? " primary" : "") + (btn.danger ? " danger" : "");
+      b.textContent = btn.label;
+      b.onclick = () => {
+        const v = typeof btn.value === "function" ? btn.value() : btn.value;
+        if (v === undefined) return; // validation failed, keep open
+        closeModal(v);
+      };
+      foot.appendChild(b);
+    });
+    $("#modal-back").classList.add("show");
+    const first = $("#modal-body input, #modal-body select, #modal-body textarea");
+    if (first) setTimeout(() => { first.focus(); if (first.select) first.select(); }, 30);
+  });
+}
+function closeModal(v) {
+  $("#modal-back").classList.remove("show");
+  if (modalResolve) { const r = modalResolve; modalResolve = null; r(v); }
+}
+$("#modal-x").onclick = () => closeModal(null);
+$("#modal-back").addEventListener("click", e => { if (e.target.id === "modal-back") closeModal(null); });
+
+async function promptText(title, label, initial, hint) {
+  const v = await showModal(title,
+    '<div class="field"><label>' + esc(label) + '</label>' +
+    '<input id="dlg-input" value="' + esc(initial || "") + '">' +
+    (hint ? '<div class="hint">' + esc(hint) + "</div>" : "") + "</div>",
+    [{ label: "Cancel", value: null },
+     { label: "OK", primary: true, value: () => {
+         const s = $("#dlg-input").value.trim();
+         return s ? s : undefined;
+       } }]);
+  return v;
+}
+async function confirmDlg(title, text, okLabel, danger) {
+  const v = await showModal(title, "<p>" + esc(text) + "</p>",
+    [{ label: "Cancel", value: false },
+     { label: okLabel || "OK", primary: !danger, danger: !!danger, value: true }]);
+  return !!v;
+}
+// Pick from a list; items: [{title, desc, value}]
+function pickFromList(title, items, emptyText) {
+  return new Promise(resolve => {
+    const body = items.length
+      ? '<div class="pick-list">' + items.map((it, i) =>
+          '<button class="list-item" data-pick="' + i + '"><span class="grow">' +
+          '<span class="t">' + esc(it.title) + '</span>' +
+          (it.desc ? '<div class="d">' + esc(it.desc) + "</div>" : "") +
+          "</span>" + (it.pill ? '<span class="pill">' + esc(it.pill) + "</span>" : "") +
+          "</button>").join("") + "</div>"
+      : '<div class="empty-note">' + esc(emptyText || "Nothing here.") + "</div>";
+    showModal(title, body, [{ label: "Cancel", value: null }]).then(v => resolve(v));
+    $$("[data-pick]").forEach(b => b.onclick = () =>
+      closeModal(items[+b.dataset.pick].value));
+  });
+}
+
+/* ---------------- menus + toolbar ---------------- */
+const MENUS = [
+  ["File", [
+    ["New local project", "plus", () => newLocalProject()],
+    ["Open local project…", "folder", () => openLocalProjectPicker()],
+    ["Open GitHub repo…", "globe", () => openGitHubRepoPicker()],
+    "-",
+    ["New file…", "file", () => newFile(), null, () => !!project],
+    ["Save", "save", () => saveActive(), "Ctrl+S", () => !!activeTab()],
+    ["Close tab", "x", () => activePath && closeTab(activePath), null, () => !!activeTab()],
+    ["Close project", "x", () => closeProject(), null, () => !!project]
+  ]],
+  ["Edit", [
+    ["Undo", "undo", () => cm && cm.undo(), "Ctrl+Z"],
+    ["Redo", "redo", () => cm && cm.redo(), "Ctrl+Y"],
+    "-",
+    ["Find…", "search", () => cm && cm.execCommand("find"), "Ctrl+F"],
+    ["Find next", "search", () => cm && cm.execCommand("findNext"), "Ctrl+G"],
+    ["Replace…", "edit", () => cm && cm.execCommand("replace"), "Ctrl+H"]
+  ]],
+  ["Git", [
+    ["Commit & push…", "push", () => commitAndPush(), null, () => isGitHub()],
+    ["Pull / refresh", "pull", () => pullRefresh(), null, () => !!project],
+    "-",
+    ["Switch branch…", "branch", () => switchBranchPicker(), null, () => isGitHub()],
+    ["New branch…", "branch", () => createBranch(), null, () => isGitHub()],
+    ["Merge branch into current…", "merge", () => mergeBranchPicker(), null, () => isGitHub()],
+    ["Recent commits", "commit", () => showGitPane(true), null, () => isGitHub()]
+  ]],
+  ["Run", [
+    ["Preview current file", "eye", () => { openRightPane("preview"); renderPreview(); }],
+    ["Run GitHub workflow…", "play", () => showActionsPane(true), null, () => isGitHub()],
+    ["Workflow runs", "actions", () => showActionsPane(true), null, () => isGitHub()]
+  ]],
+  ["View", [
+    ["Project panel", "panel-l", () => togglePanel("showLeft")],
+    ["Console panel", "panel-b", () => togglePanel("showBottom")],
+    ["Preview", "eye", () => openRightPane("preview")],
+    ["Git panel", "branch", () => openRightPane("git")],
+    ["Actions panel", "actions", () => openRightPane("actions")]
+  ]],
+  ["Settings", [
+    ["Settings…", "gear", () => openSettings()],
+    ["GitHub token…", "edit", () => openTokenDialog()],
+    ["Check for updates", "download", () => checkForUpdates(true)]
+  ]]
+];
+function buildMenus() {
+  const nav = $("#menus");
+  MENUS.forEach(([name, items]) => {
+    const b = document.createElement("button");
+    b.className = "menu-btn"; b.textContent = name; b.dataset.menu = name;
+    b.onclick = e => { e.stopPropagation(); openMenu(b, items); };
+    b.onmouseenter = () => { if ($("#menu-pop").classList.contains("show")) openMenu(b, items); };
+    nav.appendChild(b);
+  });
+}
+function openMenu(anchor, items) {
+  const pop = $("#menu-pop");
+  $$(".menu-btn").forEach(b => b.classList.toggle("open", b === anchor));
+  pop.innerHTML = items.map((it, i) => it === "-"
+    ? '<div class="mi-sep"></div>'
+    : '<button class="mi" data-mi="' + i + '"' +
+      (it[4] && !it[4]() ? " disabled" : "") + ">" + icon(it[1], "sm") +
+      "<span>" + esc(it[0]) + "</span>" +
+      (it[3] ? '<span class="k">' + esc(it[3]) + "</span>" : "") + "</button>").join("");
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.min(r.left, innerWidth - 250) + "px";
+  pop.style.top = (r.bottom + 2) + "px";
+  pop.classList.add("show");
+  $$("[data-mi]", pop).forEach(b => b.onclick = () => {
+    closeMenu();
+    try { const p = items[+b.dataset.mi][2](); if (p && p.catch) p.catch(e => fail("Action failed", e)); }
+    catch (e) { fail("Action failed", e); }
+  });
+}
+function closeMenu() {
+  $("#menu-pop").classList.remove("show");
+  $$(".menu-btn").forEach(b => b.classList.remove("open"));
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest("#menu-pop") && !e.target.closest(".menu-btn")) closeMenu();
+});
+
+function buildToolbar() {
+  const tools = [
+    ["save", "Save (Ctrl+S)", () => saveActive()],
+    ["undo", "Undo (Ctrl+Z)", () => cm && cm.undo()],
+    ["redo", "Redo (Ctrl+Y)", () => cm && cm.redo()],
+    ["search", "Find (Ctrl+F)", () => cm && cm.execCommand("find")],
+    "|",
+    ["pull", "Pull / refresh", () => pullRefresh()],
+    ["push", "Commit & push", () => commitAndPush()],
+    ["play", "Preview", () => { openRightPane("preview"); renderPreview(); }],
+    "|",
+    ["panel-l", "Project panel", () => togglePanel("showLeft"), "left"],
+    ["panel-b", "Console panel", () => togglePanel("showBottom"), "bottom"],
+    ["gear", "Settings", () => openSettings()]
+  ];
+  const bar = $("#toolbar");
+  tools.forEach(t => {
+    if (t === "|") { const s = document.createElement("span"); s.className = "tsep"; bar.appendChild(s); return; }
+    const b = document.createElement("button");
+    b.className = "tbtn"; b.title = t[1]; b.innerHTML = icon(t[0]);
+    if (t[3]) b.dataset.panelBtn = t[3];
+    b.onclick = () => { try { const p = t[2](); if (p && p.catch) p.catch(e => fail("Action failed", e)); }
+                        catch (e) { fail("Action failed", e); } };
+    bar.appendChild(b);
+  });
+}
+function togglePanel(key) { settings[key] = !settings[key]; saveSettings(); }
+function openRightPane(pane) {
+  settings.rightPane = pane; settings.showRight = true; saveSettings();
+  if (pane === "git") renderGitPane();
+  if (pane === "actions") renderActionsPane();
+  if (pane === "preview") renderPreview();
+}
+function isGitHub() { return !!project && project.type === "github"; }
+function activeTab() { return tabs.find(t => t.path === activePath) || null; }
+function tabDirty(t) { return t.doc.getValue() !== t.saved; }
+
+/* ---------------- local projects (localStorage) ---------------- */
+function loadLocalProjects() {
+  try { return JSON.parse(localStorage.getItem("freyaIde.localProjects") || "[]"); }
+  catch (e) { return []; }
+}
+function storeLocalProjects(list) {
+  try { localStorage.setItem("freyaIde.localProjects", JSON.stringify(list)); }
+  catch (e) { log("Could not save local projects (storage full?): " + e.message, "err"); }
+}
+function localProject() {
+  if (!project || project.type !== "local") return null;
+  return loadLocalProjects().find(p => p.id === project.id) || null;
+}
+function saveLocalFile(path, content) {
+  const list = loadLocalProjects();
+  const p = list.find(x => x.id === project.id);
+  if (!p) throw new Error("Local project no longer exists.");
+  p.files[path] = content; p.updated = Date.now();
+  storeLocalProjects(list);
+}
+function rememberRecent(entry) {
+  let rec = [];
+  try { rec = JSON.parse(localStorage.getItem("freyaIde.recents") || "[]"); } catch (e) {}
+  rec = rec.filter(r => JSON.stringify(r) !== JSON.stringify(entry));
+  rec.unshift(entry);
+  try { localStorage.setItem("freyaIde.recents", JSON.stringify(rec.slice(0, 8))); } catch (e) {}
+}
+function loadRecents() {
+  try { return JSON.parse(localStorage.getItem("freyaIde.recents") || "[]"); }
+  catch (e) { return []; }
+}
+
+async function newLocalProject() {
+  const name = await promptText("New local project", "Project name", "My project");
+  if (!name) return;
+  const list = loadLocalProjects();
+  const p = { id: "lp" + Date.now().toString(36), name,
+    files: { "index.html":
+      "<!DOCTYPE html>\n<html>\n<head><meta charset=\"utf-8\">" +
+      "<title>" + name + "</title></head>\n<body>\n<h1>" + name +
+      "</h1>\n</body>\n</html>\n",
+      "README.md": "# " + name + "\n" },
+    updated: Date.now() };
+  list.push(p); storeLocalProjects(list);
+  openLocalProject(p.id);
+  log("Created local project “" + name + "”.", "ok");
+}
+async function openLocalProjectPicker() {
+  const list = loadLocalProjects();
+  if (!list.length) { toast("No local projects yet — create one first."); return; }
+  const id = await pickFromList("Open local project", list.map(p => ({
+    title: p.name, desc: Object.keys(p.files).length + " files", value: p.id })));
+  if (id) openLocalProject(id);
+}
+function openLocalProject(id) {
+  const p = loadLocalProjects().find(x => x.id === id);
+  if (!p) { toast("That local project no longer exists."); renderWelcome(); return; }
+  project = { type: "local", id: p.id, name: p.name };
+  treePaths = Object.keys(p.files).sort();
+  tabs = []; activePath = null; openDirs = new Set();
+  rememberRecent({ type: "local", id: p.id, name: p.name });
+  log("Opened local project “" + p.name + "” (" + treePaths.length + " files).");
+  refreshChrome();
+  const first = treePaths.includes("index.html") ? "index.html" : treePaths[0];
+  if (first) openFile(first);
+}
+async function deleteLocalProject(id, name) {
+  if (!await confirmDlg("Delete project",
+      "Delete local project “" + name + "” and all its files? This cannot be undone.",
+      "Delete", true)) return;
+  storeLocalProjects(loadLocalProjects().filter(p => p.id !== id));
+  if (project && project.type === "local" && project.id === id) closeProject();
+  log("Deleted local project “" + name + "”.");
+  renderWelcome();
+}
+function closeProject() {
+  project = null; treePaths = []; tabs = []; activePath = null;
+  branchesCache = commitsCache = workflowsCache = runsCache = [];
+  log("Closed project.");
+  refreshChrome();
+}
+
+/* ---------------- file tree ---------------- */
+function renderTree() {
+  const el = $("#tree");
+  $("#proj-name").textContent = project ? project.name : "Project";
+  $("#proj-name").title = project
+    ? (isGitHub() ? project.owner + "/" + project.repo + " @ " + project.branch : "Local project")
+    : "";
+  if (!project) {
+    el.innerHTML = '<div class="tree-empty">No project open.<br><br>' +
+      '<button class="btn" id="tree-open-gh">' + icon("globe", "sm") + "Open GitHub repo</button><br><br>" +
+      '<button class="btn" id="tree-new-local">' + icon("plus", "sm") + "New local project</button></div>";
+    $("#tree-open-gh").onclick = () => openGitHubRepoPicker();
+    $("#tree-new-local").onclick = () => newLocalProject();
+    return;
+  }
+  if (!treePaths.length) {
+    el.innerHTML = '<div class="tree-empty">No files yet.<br>Use + above to add one.</div>';
+    return;
+  }
+  const dirtyPaths = new Set(tabs.filter(tabDirty).map(t => t.path));
+  lastDirtyKey = Array.from(dirtyPaths).sort().join("\n");
+  const renderNodes = (nodes) => nodes.map(n => {
+    if (n.type === "dir") {
+      const open = openDirs.has(n.path);
+      return '<div><div class="tnode dir' + (open ? " open" : "") + '" data-dir="' + esc(n.path) +
+        '" title="' + esc(n.path) + '">' + icon("chev", "chev") +
+        icon("folder", "fic f-dir") + '<span class="nm">' + esc(n.name) + "</span></div>" +
+        '<div class="tkids' + (open ? "" : " closed") + '">' + renderNodes(n.children) + "</div></div>";
+    }
+    return '<div class="tnode file' + (n.path === activePath ? " sel" : "") +
+      '" data-file="' + esc(n.path) + '" title="' + esc(n.path) + '">' +
+      '<span class="chev leaf"></span>' +
+      icon("file", "fic " + L.iconClassForPath(n.path)) +
+      '<span class="nm">' + esc(n.name) + "</span>" +
+      (dirtyPaths.has(n.path) ? '<span class="dot" title="Unsaved changes"></span>' : "") + "</div>";
+  }).join("");
+  el.innerHTML = renderNodes(L.buildTree(treePaths));
+  $$("[data-dir]", el).forEach(d => d.onclick = () => {
+    const p = d.dataset.dir;
+    openDirs.has(p) ? openDirs.delete(p) : openDirs.add(p);
+    renderTree();
+  });
+  $$("[data-file]", el).forEach(f => {
+    f.onclick = () => openFile(f.dataset.file);
+    f.oncontextmenu = e => { e.preventDefault(); fileContextMenu(f.dataset.file, e); };
+  });
+}
+function fileContextMenu(path, ev) {
+  const items = [
+    ["Open", "file", () => openFile(path)],
+    ["Rename…", "edit", () => renameFile(path), null, () => project && project.type === "local"],
+    ["Delete…", "trash", () => deleteFile(path), null, () => project && project.type === "local"]
+  ];
+  const pop = $("#menu-pop");
+  pop.innerHTML = items.map((it, i) =>
+    '<button class="mi" data-mi="' + i + '"' + (it[4] && !it[4]() ? " disabled" : "") +
+    ">" + icon(it[1], "sm") + "<span>" + esc(it[0]) + "</span></button>").join("");
+  pop.style.left = Math.min(ev.clientX, innerWidth - 250) + "px";
+  pop.style.top = Math.min(ev.clientY, innerHeight - 160) + "px";
+  pop.classList.add("show");
+  $$("[data-mi]", pop).forEach(b => b.onclick = () => {
+    closeMenu();
+    const p = items[+b.dataset.mi][2]();
+    if (p && p.catch) p.catch(e => fail("Action failed", e));
+  });
+}
+
+/* ---------------- editor + tabs ---------------- */
+function initEditor() {
+  cm = CodeMirror.fromTextArea($("#editor"), {
+    mode: null, theme: L.themeData(settings).cmTheme,
+    lineNumbers: settings.lineNumbers, lineWrapping: settings.wordWrap,
+    tabSize: settings.tabSize, indentUnit: settings.tabSize, indentWithTabs: false,
+    autoCloseBrackets: true, matchBrackets: true,
+    extraKeys: {
+      "Ctrl-S": () => saveActive(), "Cmd-S": () => saveActive(),
+      "Ctrl-F": "find", "Cmd-F": "find",
+      "Ctrl-G": "findNext", "Ctrl-H": "replace",
+      "Tab": c => c.somethingSelected() ? c.indentSelection("add")
+               : c.replaceSelection(" ".repeat(settings.tabSize), "end")
+    }
+  });
+  cm.on("change", () => { renderTabs(); renderTreeDots(); updateProblems(); });
+  cm.on("cursorActivity", updateCursorStatus);
+}
+let lastDirtyKey = "";
+function renderTreeDots() { /* only re-render tree when the dirty-dot set changes */
+  const key = tabs.filter(tabDirty).map(t => t.path).sort().join("\n");
+  if (key !== lastDirtyKey) { lastDirtyKey = key; renderTree(); }
+}
+function makeDoc(content, path) {
+  return CodeMirror.Doc(content, L.modeForPath(path).mode);
+}
+async function openFile(path) {
+  const existing = tabs.find(t => t.path === path);
+  if (existing) { activateTab(path); return; }
+  if (L.isProbablyBinary(path)) {
+    toast("“" + path.split("/").pop() + "” looks like a binary file — not opened.");
+    log("Skipped binary file " + path + ".", "warn");
+    return;
+  }
+  try {
+    setStatus("Opening " + path + "…");
+    let content = "", sha = null;
+    if (project && project.type === "local") {
+      const p = localProject();
+      if (!p || !(path in p.files)) throw new Error("File not found in local project.");
+      content = p.files[path];
+    } else if (isGitHub()) {
+      const data = await ghContents(path);
+      content = data.content; sha = data.sha;
+    } else return;
+    tabs.push({ path, doc: makeDoc(content, path), saved: content, sha });
+    // reveal in tree
+    const parts = path.split("/");
+    for (let i = 1; i < parts.length; i++) openDirs.add(parts.slice(0, i).join("/"));
+    activateTab(path);
+    log("Opened " + path + ".");
+  } catch (e) { fail("Could not open " + path, e); }
+}
+function activateTab(path) {
+  const t = tabs.find(x => x.path === path);
+  if (!t) return;
+  activePath = path;
+  cm.swapDoc(t.doc);
+  cm.setOption("mode", L.modeForPath(path).mode);
+  renderTabs(); renderTree(); updateCursorStatus(); updateProblems(); updateStatusBar();
+  $("#welcome").classList.remove("show");
+  setTimeout(() => { cm.refresh(); cm.focus(); }, 0);
+  if (settings.showRight && settings.rightPane === "preview") renderPreview();
+}
+async function closeTab(path) {
+  const t = tabs.find(x => x.path === path);
+  if (!t) return;
+  if (tabDirty(t) && !await confirmDlg("Unsaved changes",
+      "“" + path.split("/").pop() + "” has unsaved changes. Close without saving?",
+      "Close without saving", true)) return;
+  const idx = tabs.indexOf(t);
+  tabs.splice(idx, 1);
+  if (activePath === path) {
+    activePath = null;
+    const next = tabs[Math.min(idx, tabs.length - 1)];
+    if (next) activateTab(next.path);
+    else { cm.swapDoc(CodeMirror.Doc("")); refreshChrome(); }
+  } else { renderTabs(); renderTree(); }
+}
+function renderTabs() {
+  const el = $("#tabs");
+  el.innerHTML = tabs.map(t =>
+    '<div class="tab' + (t.path === activePath ? " active" : "") + '" data-tab="' + esc(t.path) +
+    '" title="' + esc(t.path) + '" role="tab">' +
+    icon("file", "sm " + L.iconClassForPath(t.path)) +
+    "<span>" + esc(t.path.split("/").pop()) + "</span>" +
+    (tabDirty(t) ? '<span class="dot"></span>'
+                  : '<button class="x" data-close="' + esc(t.path) + '" title="Close">' +
+                    icon("x", "sm") + "</button>") +
+    "</div>").join("");
+  $$("[data-tab]", el).forEach(tabEl => {
+    tabEl.onclick = e => {
+      const close = e.target.closest("[data-close]");
+      if (close) { e.stopPropagation(); closeTab(close.dataset.close); }
+      else activateTab(tabEl.dataset.tab);
+    };
+    tabEl.onauxclick = e => { if (e.button === 1) closeTab(tabEl.dataset.tab); };
+  });
+  const act = $(".tab.active", el);
+  if (act) act.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+function updateCursorStatus() {
+  if (!cm) return;
+  const c = cm.getCursor();
+  $("#st-pos").textContent = "Ln " + (c.line + 1) + ", Col " + (c.ch + 1);
+}
+function updateStatusBar() {
+  $("#st-branch").querySelector("span").textContent =
+    isGitHub() ? project.branch : (project ? "local" : "—");
+  $("#st-file").textContent = activePath || "No file open";
+  $("#st-file").title = activePath || "";
+  $("#st-lang").textContent = activePath ? L.modeForPath(activePath).lang : "—";
+  $("#st-update").textContent = "v" + APP_VERSION +
+    (updateInfo ? " → v" + updateInfo.version + " available" : "");
+}
+function refreshChrome() {
+  renderTree(); renderTabs(); updateStatusBar(); updateProblems();
+  if (!tabs.length) renderWelcome();
+  else $("#welcome").classList.remove("show");
+  if (settings.rightPane === "git") renderGitPane();
+  if (settings.rightPane === "actions") renderActionsPane();
+}
+
+/* ---------------- welcome ---------------- */
+function renderWelcome() {
+  const el = $("#welcome");
+  el.classList.add("show");
+  const locals = loadLocalProjects();
+  const recents = loadRecents().filter(r =>
+    r.type === "github" || locals.some(p => p.id === r.id));
+  const card = (title, desc, attrs, extra) =>
+    '<div class="row" style="align-items:stretch"><button class="proj-card" ' + attrs +
+    ' style="flex:1">' + icon(attrs.includes("data-gh") ? "globe" : "folder") +
+    '<span class="grow"><span class="t">' + esc(title) + '</span>' +
+    '<div class="d">' + esc(desc) + "</div></span></button>" + (extra || "") + "</div>";
+  el.innerHTML = '<div class="wel">' +
+    '<h1><span class="mark">F</span>Freya IDE</h1>' +
+    '<p class="sub">Version ' + APP_VERSION + " — edit local projects or GitHub repos, preview on a device, ship it.</p>" +
+    '<div class="wel-actions">' +
+      '<button class="btn primary" id="wel-gh">' + icon("globe") + "Open GitHub repo</button>" +
+      '<button class="btn" id="wel-new">' + icon("plus") + "New local project</button>" +
+      '<button class="btn" id="wel-token">' + icon("edit") + "GitHub token</button>" +
+    "</div>" +
+    (recents.length ? "<h2>Recent</h2>" + recents.map((r, i) =>
+      card(r.type === "github" ? r.owner + "/" + r.repo : r.name,
+           r.type === "github" ? "GitHub · " + (r.branch || "default branch") : "Local project",
+           'data-recent="' + i + '"')).join("") : "") +
+    (locals.length ? "<h2>Local projects</h2>" + locals.map(p =>
+      card(p.name, Object.keys(p.files).length + " files", 'data-local="' + esc(p.id) + '"',
+        '<button class="hbtn" data-del-local="' + esc(p.id) + '" data-del-name="' + esc(p.name) +
+        '" title="Delete project" style="align-self:center">' + icon("trash", "sm") + "</button>")
+      ).join("") : "") +
+    "</div>";
+  $("#wel-gh").onclick = () => openGitHubRepoPicker();
+  $("#wel-new").onclick = () => newLocalProject();
+  $("#wel-token").onclick = () => openTokenDialog();
+  $$("[data-recent]", el).forEach(b => b.onclick = () => {
+    const r = recents[+b.dataset.recent];
+    if (r.type === "github") openGitHubRepo(r.owner, r.repo, r.branch);
+    else openLocalProject(r.id);
+  });
+  $$("[data-local]", el).forEach(b => b.onclick = () => openLocalProject(b.dataset.local));
+  $$("[data-del-local]", el).forEach(b => b.onclick = () =>
+    deleteLocalProject(b.dataset.delLocal, b.dataset.delName));
+}
+
+/* ---------------- problems ---------------- */
+function updateProblems() {
+  const el = $("#problems");
+  const t = activeTab();
+  const probs = t ? L.checkProblems(t.path, t.doc.getValue()) : [];
+  const badge = $("#prob-badge");
+  badge.style.display = probs.length ? "" : "none";
+  badge.textContent = probs.length;
+  el.innerHTML = !t
+    ? '<div class="prob-none">Open a file to see checks for it.</div>'
+    : probs.length
+      ? probs.map(p => '<div class="prob">' + icon("warn", "sm sev") +
+          "<span>" + esc(t.path) + " — " + esc(p.message) + "</span></div>").join("")
+      : '<div class="prob-none">No problems found in ' + esc(t.path) + ".</div>";
+}
+
+/* ---------------- GitHub API ---------------- */
+async function gh(path, opts) {
+  opts = opts || {};
+  const headers = { "Accept": "application/vnd.github+json",
+                    "X-GitHub-Api-Version": "2022-11-28" };
+  const tok = opts.noToken ? "" : getToken();
+  if (tok) headers["Authorization"] = "Bearer " + tok;
+  if (opts.body) headers["Content-Type"] = "application/json";
+  let res;
+  try {
+    res = await fetch("https://api.github.com" + path, {
+      method: opts.method || "GET", headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+  } catch (e) {
+    throw new Error("Network error talking to GitHub (" + e.message + "). Check your connection.");
+  }
+  if (res.status === 204) return null;
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) {
+    let msg = (data && data.message) || ("GitHub returned " + res.status);
+    if (res.status === 401) msg = "GitHub rejected the token (401). Check it in Settings → GitHub token.";
+    else if (res.status === 403 && /rate limit/i.test(msg))
+      msg = "GitHub rate limit reached. Add a token in Settings, or wait a while.";
+    else if (res.status === 404)
+      msg = "Not found on GitHub (404) — the repo may be private and need a token with access. " + msg;
+    else if (res.status === 409) msg = "Conflict (409): " + msg;
+    else if (res.status === 422) msg = "GitHub could not do that (422): " + msg;
+    const err = new Error(msg); err.status = res.status; err.data = data;
+    throw err;
+  }
+  return data;
+}
+const repoPath = () => "/repos/" + encodeURIComponent(project.owner) + "/" +
+                       encodeURIComponent(project.repo);
+const encPath = p => p.split("/").map(encodeURIComponent).join("/");
+
+async function openGitHubRepoPicker() {
+  if (!getToken()) {
+    const go = await confirmDlg("GitHub token needed",
+      "To list and edit your repos, Freya IDE needs a GitHub personal access token. " +
+      "Add one now? (Public repos can also be opened by name without a token.)",
+      "Add token");
+    if (go) { await openTokenDialog(); if (!getToken()) return; }
+    else {
+      const full = await promptText("Open GitHub repo", "owner/repo", "",
+        "Example: UK-BreadEnjoyer/freya-ide");
+      if (!full) return;
+      const [owner, repo] = full.split("/").map(s => (s || "").trim());
+      if (!owner || !repo) { toast("Use the form owner/repo."); return; }
+      return openGitHubRepo(owner, repo);
+    }
+  }
+  setStatus("Loading your repos…");
+  try {
+    const repos = await gh("/user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator");
+    setStatus("");
+    const picked = await pickFromList("Open GitHub repo", repos.map(r => ({
+      title: r.full_name,
+      desc: (r.description || "") + (r.description ? " · " : "") +
+            "updated " + new Date(r.pushed_at).toLocaleDateString(),
+      pill: r.private ? "private" : "public",
+      value: r
+    })), "No repos found for this token.");
+    if (picked) openGitHubRepo(picked.owner.login, picked.name, picked.default_branch);
+  } catch (e) { setStatus(""); fail("Could not list repos", e); }
+}
+async function openGitHubRepo(owner, repo, branch) {
+  setStatus("Opening " + owner + "/" + repo + "…");
+  try {
+    const info = await gh("/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo));
+    project = { type: "github", owner: info.owner.login, repo: info.name,
+                name: info.name, branch: branch || info.default_branch,
+                defaultBranch: info.default_branch };
+    tabs = []; activePath = null; openDirs = new Set();
+    branchesCache = commitsCache = workflowsCache = runsCache = [];
+    await loadTree();
+    rememberRecent({ type: "github", owner: project.owner, repo: project.repo,
+                     branch: project.branch });
+    log("Opened " + project.owner + "/" + project.repo + " on branch " +
+        project.branch + " (" + treePaths.length + " files).", "ok");
+    refreshChrome();
+    const first = ["README.md", "index.html"].find(p => treePaths.includes(p)) || treePaths[0];
+    if (first) openFile(first);
+  } catch (e) { fail("Could not open repo", e); }
+  finally { setStatus(""); }
+}
+async function loadTree() {
+  const ref = await gh(repoPath() + "/git/ref/heads/" + encPath(project.branch));
+  const tree = await gh(repoPath() + "/git/trees/" + ref.object.sha + "?recursive=1");
+  treePaths = (tree.tree || []).filter(n => n.type === "blob").map(n => n.path).sort();
+  if (tree.truncated)
+    log("This repo is very large — GitHub truncated the file list, so some files may be missing.", "warn");
+  return ref.object.sha;
+}
+async function ghContents(path) {
+  const data = await gh(repoPath() + "/contents/" + encPath(path) +
+                        "?ref=" + encodeURIComponent(project.branch));
+  if (Array.isArray(data) || data.type !== "file")
+    throw new Error(path + " is not a file.");
+  if (data.encoding !== "base64" || data.content == null)
+    throw new Error(path + " is too large to open through the GitHub contents API.");
+  return { content: L.b64DecodeUtf8(data.content), sha: data.sha };
+}
+
+/* ---------------- save / commit / pull ---------------- */
+async function saveActive() {
+  const t = activeTab();
+  if (!t) { toast("No file open to save."); return; }
+  if (!tabDirty(t)) { toast("No changes to save."); return; }
+  if (project && project.type === "local") {
+    try {
+      saveLocalFile(t.path, t.doc.getValue());
+      t.saved = t.doc.getValue();
+      renderTabs(); renderTree();
+      log("Saved " + t.path + ".", "ok"); setStatus("Saved " + t.path, "ok");
+    } catch (e) { fail("Save failed", e); }
+    return;
+  }
+  if (isGitHub()) return commitAndPush();
+}
+async function commitAndPush() {
+  if (!isGitHub()) { toast("Commit & push needs a GitHub repo open."); return; }
+  const dirty = tabs.filter(tabDirty);
+  if (!dirty.length) { toast("No unsaved changes to commit."); return; }
+  const msg = await promptText("Commit & push",
+    "Commit message (" + dirty.length + " file" + (dirty.length > 1 ? "s" : "") +
+    ": " + dirty.map(t => t.path.split("/").pop()).join(", ") + ")",
+    "Update " + dirty.map(t => t.path.split("/").pop()).join(", "));
+  if (!msg) return;
+  setStatus("Pushing…");
+  let done = 0;
+  for (const t of dirty) {
+    try {
+      const body = { message: msg, content: L.b64EncodeUtf8(t.doc.getValue()),
+                     branch: project.branch };
+      if (t.sha) body.sha = t.sha;
+      const res = await gh(repoPath() + "/contents/" + encPath(t.path),
+                           { method: "PUT", body });
+      t.sha = res.content.sha;
+      t.saved = t.doc.getValue();
+      done++;
+      log("Pushed " + t.path + " (" + res.commit.sha.slice(0, 7) + ").", "ok");
+    } catch (e) {
+      fail("Push failed for " + t.path + (e.status === 409
+        ? " — the file changed on GitHub since you opened it. Pull/refresh, then re-apply your edit."
+        : ""), e);
+      break;
+    }
+  }
+  renderTabs(); renderTree();
+  if (done) {
+    toast("Pushed " + done + " file" + (done > 1 ? "s" : "") + " to " + project.branch + ".");
+    setStatus("Pushed to " + project.branch, "ok");
+    commitsCache = [];
+    if (settings.rightPane === "git") renderGitPane();
+  }
+  setTimeout(() => setStatus(""), 4000);
+}
+async function pullRefresh() {
+  if (!project) { toast("Open a project first."); return; }
+  if (project.type === "local") {
+    const p = localProject();
+    if (p) treePaths = Object.keys(p.files).sort();
+    renderTree(); log("Refreshed local project."); return;
+  }
+  const dirty = tabs.filter(tabDirty);
+  if (dirty.length && !await confirmDlg("Pull / refresh",
+      dirty.length + " open file(s) have unsaved changes. Pulling reloads open files " +
+      "from GitHub and those changes will be lost. Continue?", "Pull anyway", true)) return;
+  setStatus("Pulling…");
+  try {
+    await loadTree();
+    for (const t of tabs.slice()) {
+      if (!treePaths.includes(t.path)) {
+        log(t.path + " no longer exists on " + project.branch + " — tab closed.", "warn");
+        tabs.splice(tabs.indexOf(t), 1);
+        if (activePath === t.path) activePath = null;
+        continue;
+      }
+      const data = await ghContents(t.path);
+      t.doc.setValue(data.content); t.saved = data.content; t.sha = data.sha;
+    }
+    if (!activePath && tabs.length) activateTab(tabs[0].path);
+    branchesCache = commitsCache = [];
+    refreshChrome();
+    log("Pulled latest " + project.branch + " (" + treePaths.length + " files).", "ok");
+    toast("Up to date with " + project.branch + ".");
+  } catch (e) { fail("Pull failed", e); }
+  finally { setStatus(""); }
+}
+
+/* ---------------- file operations ---------------- */
+async function newFile() {
+  if (!project) { toast("Open a project first."); return; }
+  const path = await promptText("New file", "Path (folders with / are fine)",
+    activePath && activePath.includes("/")
+      ? activePath.slice(0, activePath.lastIndexOf("/") + 1) : "",
+    isGitHub() ? "The file is created on GitHub when you save it (commit & push)."
+               : "Saved straight into this local project.");
+  if (!path) return;
+  const clean = path.replace(/^\/+/, "");
+  if (treePaths.includes(clean)) { toast("That file already exists."); openFile(clean); return; }
+  if (project.type === "local") {
+    try { saveLocalFile(clean, ""); } catch (e) { fail("Could not create file", e); return; }
+    treePaths.push(clean); treePaths.sort();
+    renderTree(); openFile(clean);
+    log("Created " + clean + ".", "ok");
+  } else {
+    tabs.push({ path: clean, doc: makeDoc("", clean), saved: "\0unsaved-new-file", sha: null });
+    treePaths.push(clean); treePaths.sort();
+    activateTab(clean);
+    log("New file " + clean + " — edit it, then Save to commit it to " + project.branch + ".");
+  }
+}
+async function renameFile(path) {
+  if (!project || project.type !== "local") return;
+  const next = await promptText("Rename file", "New path", path);
+  if (!next || next === path) return;
+  const clean = next.replace(/^\/+/, "");
+  if (treePaths.includes(clean)) { toast("A file with that path already exists."); return; }
+  const list = loadLocalProjects(), p = list.find(x => x.id === project.id);
+  if (!p) return;
+  p.files[clean] = p.files[path]; delete p.files[path]; p.updated = Date.now();
+  storeLocalProjects(list);
+  treePaths = Object.keys(p.files).sort();
+  const t = tabs.find(x => x.path === path);
+  if (t) { t.path = clean; t.doc.setMode(L.modeForPath(clean).mode);
+           if (activePath === path) activePath = clean; }
+  refreshChrome();
+  log("Renamed " + path + " → " + clean + ".", "ok");
+}
+async function deleteFile(path) {
+  if (!project || project.type !== "local") return;
+  if (!await confirmDlg("Delete file", "Delete “" + path + "”? This cannot be undone.",
+      "Delete", true)) return;
+  const list = loadLocalProjects(), p = list.find(x => x.id === project.id);
+  if (!p) return;
+  delete p.files[path]; p.updated = Date.now();
+  storeLocalProjects(list);
+  treePaths = Object.keys(p.files).sort();
+  const t = tabs.find(x => x.path === path);
+  if (t) { t.saved = t.doc.getValue(); await closeTab(path); }
+  refreshChrome();
+  log("Deleted " + path + ".");
+}
+
+/* ---------------- branches / merge / commits ---------------- */
+async function loadBranches() {
+  branchesCache = await gh(repoPath() + "/branches?per_page=100");
+  return branchesCache;
+}
+async function switchBranchPicker() {
+  if (!isGitHub()) return;
+  setStatus("Loading branches…");
+  try {
+    const list = await loadBranches();
+    const picked = await pickFromList("Switch branch", list.map(b => ({
+      title: b.name, desc: b.commit.sha.slice(0, 7),
+      pill: b.name === project.branch ? "current" : "", value: b.name })));
+    if (picked && picked !== project.branch) await switchBranch(picked);
+  } catch (e) { fail("Could not list branches", e); }
+  finally { setStatus(""); }
+}
+async function switchBranch(name) {
+  const dirty = tabs.filter(tabDirty);
+  if (dirty.length && !await confirmDlg("Switch branch",
+      dirty.length + " file(s) have unsaved changes and will be closed. Continue?",
+      "Switch anyway", true)) return;
+  project.branch = name;
+  tabs = []; activePath = null; commitsCache = [];
+  setStatus("Switching to " + name + "…");
+  try {
+    await loadTree();
+    rememberRecent({ type: "github", owner: project.owner, repo: project.repo, branch: name });
+    log("Switched to branch " + name + " (" + treePaths.length + " files).", "ok");
+    refreshChrome();
+    const first = ["README.md", "index.html"].find(p => treePaths.includes(p)) || treePaths[0];
+    if (first) openFile(first);
+  } catch (e) { fail("Could not switch branch", e); }
+  finally { setStatus(""); }
+}
+async function createBranch() {
+  if (!isGitHub()) return;
+  const name = await promptText("New branch",
+    "Branch name (created from " + project.branch + ")", "",
+    "Letters, numbers, - _ / . — no spaces.");
+  if (!name) return;
+  if (/[\s~^:?*[\]\\]/.test(name)) { toast("That branch name has characters Git does not allow."); return; }
+  setStatus("Creating branch…");
+  try {
+    const ref = await gh(repoPath() + "/git/ref/heads/" + encPath(project.branch));
+    await gh(repoPath() + "/git/refs", { method: "POST",
+      body: { ref: "refs/heads/" + name, sha: ref.object.sha } });
+    log("Created branch " + name + " from " + project.branch + ".", "ok");
+    branchesCache = [];
+    if (await confirmDlg("Branch created", "Switch to “" + name + "” now?", "Switch"))
+      await switchBranch(name);
+    else if (settings.rightPane === "git") renderGitPane();
+  } catch (e) { fail("Could not create branch", e); }
+  finally { setStatus(""); }
+}
+async function mergeBranchPicker() {
+  if (!isGitHub()) return;
+  setStatus("Loading branches…");
+  try {
+    const list = (await loadBranches()).filter(b => b.name !== project.branch);
+    const picked = await pickFromList("Merge into " + project.branch, list.map(b => ({
+      title: b.name, desc: "into " + project.branch, value: b.name })),
+      "No other branches to merge.");
+    if (!picked) return;
+    if (!await confirmDlg("Merge branch",
+        "Merge “" + picked + "” into “" + project.branch + "” on GitHub?",
+        "Merge")) return;
+    setStatus("Merging…");
+    try {
+      const res = await gh(repoPath() + "/merges", { method: "POST",
+        body: { base: project.branch, head: picked,
+                commit_message: "Merge branch '" + picked + "' into " + project.branch } });
+      if (res === null || res === undefined)
+        log("Already up to date — nothing to merge from " + picked + ".", "ok");
+      else log("Merged " + picked + " into " + project.branch +
+               " (" + String(res.sha || "").slice(0, 7) + ").", "ok");
+      toast("Merge done. Pulling latest…");
+      commitsCache = [];
+      await pullRefresh();
+    } catch (e) {
+      if (e.status === 409)
+        log("Merge conflict: " + picked + " and " + project.branch +
+            " both changed the same lines. GitHub cannot merge them automatically — " +
+            "resolve it in a desktop Git client or on github.com, then pull here.", "err"),
+        toast("Merge conflict — see console.");
+      else fail("Merge failed", e);
+    }
+  } catch (e) { fail("Could not list branches", e); }
+  finally { setStatus(""); }
+}
+async function loadCommits() {
+  commitsCache = await gh(repoPath() + "/commits?per_page=20&sha=" +
+                          encodeURIComponent(project.branch));
+  return commitsCache;
+}
+
+/* ---------------- Git pane ---------------- */
+function showGitPane(load) { openRightPane("git"); if (load) renderGitPane(true); }
+async function renderGitPane(force) {
+  const el = $("#git-body");
+  if (!isGitHub()) {
+    el.innerHTML = '<div class="empty-note">Open a GitHub repo to use Git here.<br><br>' +
+      '<button class="btn" id="git-open-repo">' + icon("globe", "sm") + "Open GitHub repo</button></div>";
+    const b = $("#git-open-repo"); if (b) b.onclick = () => openGitHubRepoPicker();
+    return;
+  }
+  const dirty = tabs.filter(tabDirty);
+  el.innerHTML =
+    "<h3>Repository</h3>" +
+    '<div class="list-item"><span class="grow"><span class="t">' +
+      esc(project.owner + "/" + project.repo) + '</span>' +
+      '<div class="d">branch ' + esc(project.branch) + " · " + treePaths.length + " files</div></span></div>" +
+    '<div class="row wrap" style="margin:8px 0 4px">' +
+      '<button class="btn" id="git-pull">' + icon("pull", "sm") + "Pull</button>" +
+      '<button class="btn primary" id="git-push">' + icon("push", "sm") +
+        "Commit &amp; push" + (dirty.length ? " (" + dirty.length + ")" : "") + "</button>" +
+    "</div>" +
+    "<h3>Branches</h3>" +
+    '<div id="git-branches"><div class="empty-note"><span class="spinner"></span></div></div>' +
+    '<div class="row wrap" style="margin-top:8px">' +
+      '<button class="btn" id="git-new-branch">' + icon("plus", "sm") + "New branch</button>" +
+      '<button class="btn" id="git-merge">' + icon("merge", "sm") + "Merge…</button>" +
+    "</div>" +
+    "<h3>Recent commits</h3>" +
+    '<div id="git-commits"><div class="empty-note"><span class="spinner"></span></div></div>';
+  $("#git-pull").onclick = () => pullRefresh();
+  $("#git-push").onclick = () => commitAndPush();
+  $("#git-new-branch").onclick = () => createBranch();
+  $("#git-merge").onclick = () => mergeBranchPicker();
+  try {
+    const [branches, commits] = await Promise.all([
+      branchesCache.length && !force ? branchesCache : loadBranches(),
+      commitsCache.length && !force ? commitsCache : loadCommits()
+    ]);
+    const bEl = $("#git-branches"); if (!bEl) return;
+    bEl.innerHTML = branches.map(b =>
+      '<button class="list-item" data-branch="' + esc(b.name) + '">' + icon("branch", "sm") +
+      '<span class="grow"><span class="t">' + esc(b.name) + "</span></span>" +
+      (b.name === project.branch ? '<span class="pill ok">current</span>' : "") +
+      "</button>").join("") || '<div class="empty-note">No branches.</div>';
+    $$("[data-branch]", bEl).forEach(b => b.onclick = () => {
+      if (b.dataset.branch !== project.branch) switchBranch(b.dataset.branch);
+    });
+    const cEl = $("#git-commits"); if (!cEl) return;
+    cEl.innerHTML = commits.map(c =>
+      '<div class="list-item">' + icon("commit", "sm") + '<span class="grow">' +
+      '<span class="t">' + esc((c.commit.message || "").split("\n")[0]) + "</span>" +
+      '<div class="d">' + esc(c.sha.slice(0, 7)) + " · " +
+        esc(c.commit.author ? c.commit.author.name : "") + " · " +
+        esc(new Date(c.commit.author.date).toLocaleString()) + "</div></span></div>"
+    ).join("") || '<div class="empty-note">No commits yet.</div>';
+  } catch (e) {
+    const bEl = $("#git-branches");
+    if (bEl) bEl.innerHTML = '<div class="empty-note">' + esc(e.message) + "</div>";
+    const cEl = $("#git-commits"); if (cEl) cEl.innerHTML = "";
+    log("Git panel: " + e.message, "err");
+  }
+}
+
+/* ---------------- Actions pane ---------------- */
+function showActionsPane(load) { openRightPane("actions"); if (load) renderActionsPane(true); }
+function runPill(r) {
+  if (r.status !== "completed")
+    return '<span class="pill run">' + esc(r.status.replace(/_/g, " ")) + "</span>";
+  if (r.conclusion === "success") return '<span class="pill ok">success</span>';
+  if (r.conclusion === "cancelled") return '<span class="pill">cancelled</span>';
+  return '<span class="pill err">' + esc(r.conclusion || "failed") + "</span>";
+}
+async function renderActionsPane(force) {
+  const el = $("#actions-body");
+  if (!isGitHub()) {
+    el.innerHTML = '<div class="empty-note">Open a GitHub repo to see its Actions.</div>';
+    return;
+  }
+  el.innerHTML =
+    '<div class="row"><h3 style="flex:1;margin:0">Workflows</h3>' +
+      '<button class="hbtn" id="act-refresh" title="Refresh">' + icon("refresh", "sm") + "</button></div>" +
+    '<div id="act-workflows"><div class="empty-note"><span class="spinner"></span></div></div>' +
+    "<h3>Recent runs</h3>" +
+    '<div id="act-runs"><div class="empty-note"><span class="spinner"></span></div></div>';
+  $("#act-refresh").onclick = () => renderActionsPane(true);
+  try {
+    const [wf, runs] = await Promise.all([
+      workflowsCache.length && !force ? { workflows: workflowsCache }
+        : gh(repoPath() + "/actions/workflows?per_page=50"),
+      gh(repoPath() + "/actions/runs?per_page=15")
+    ]);
+    workflowsCache = wf.workflows || [];
+    runsCache = runs.workflow_runs || [];
+    const wEl = $("#act-workflows"); if (!wEl) return;
+    wEl.innerHTML = workflowsCache.length ? workflowsCache.map(w =>
+      '<div class="list-item"><span class="grow"><span class="t">' + esc(w.name) + "</span>" +
+      '<div class="d">' + esc(w.path) + " · " + esc(w.state) + "</div></span>" +
+      '<button class="btn" data-dispatch="' + w.id + '" data-wf-name="' + esc(w.name) +
+      '" style="min-height:36px;padding:5px 12px">' + icon("play", "sm") + "Run</button></div>"
+    ).join("") : '<div class="empty-note">No workflows in this repo.</div>';
+    $$("[data-dispatch]", wEl).forEach(b => b.onclick = () =>
+      dispatchWorkflow(+b.dataset.dispatch, b.dataset.wfName));
+    const rEl = $("#act-runs"); if (!rEl) return;
+    rEl.innerHTML = runsCache.length ? runsCache.map(r =>
+      '<div class="list-item"><span class="grow"><span class="t">' +
+        esc(r.name || r.display_title || "Run") + "</span>" +
+      '<div class="d">#' + r.run_number + " · " + esc(r.head_branch || "") + " · " +
+        esc(new Date(r.created_at).toLocaleString()) + "</div></span>" +
+      runPill(r) + "</div>"
+    ).join("") : '<div class="empty-note">No runs yet.</div>';
+  } catch (e) {
+    const wEl = $("#act-workflows");
+    if (wEl) wEl.innerHTML = '<div class="empty-note">' + esc(e.message) + "</div>";
+    const rEl = $("#act-runs"); if (rEl) rEl.innerHTML = "";
+    log("Actions panel: " + e.message, "err");
+  }
+}
+async function dispatchWorkflow(id, name) {
+  const ref = await promptText("Run workflow",
+    "Branch or tag to run “" + name + "” on", project.branch,
+    "The workflow needs a workflow_dispatch trigger to be run this way.");
+  if (!ref) return;
+  setStatus("Starting workflow…");
+  try {
+    await gh(repoPath() + "/actions/workflows/" + id + "/dispatches",
+             { method: "POST", body: { ref } });
+    log("Started workflow “" + name + "” on " + ref + ".", "ok");
+    toast("Workflow started — refreshing runs…");
+    setTimeout(() => renderActionsPane(true), 2500);
+  } catch (e) {
+    fail("Could not start workflow" + (e.status === 422
+      ? " — it may not have a workflow_dispatch trigger, or the ref does not exist" : ""), e);
+  } finally { setStatus(""); }
+}
+
+/* ---------------- device preview ---------------- */
+function initPreview() {
+  const sel = $("#pv-device");
+  sel.innerHTML = L.DEVICES.map(d =>
+    '<option value="' + d.id + '">' + esc(d.name) + " — " + d.width + "×" + d.height + "</option>"
+  ).join("");
+  sel.value = settings.device;
+  sel.onchange = () => { settings.device = sel.value; saveSettings(); renderPreview(); };
+  $("#pv-source").onchange = e => {
+    $("#pv-url").style.display = e.target.value === "url" ? "" : "none";
+    renderPreview();
+  };
+  $("#pv-url").addEventListener("change", renderPreview);
+  $("#pv-url").addEventListener("keydown", e => { if (e.key === "Enter") renderPreview(); });
+  $("#pv-reload").onclick = renderPreview;
+  if (window.ResizeObserver) new ResizeObserver(fitPreview).observe($("#pv-stage"));
+  window.addEventListener("resize", fitPreview);
+}
+function previewHtmlTab() {
+  const t = activeTab();
+  if (t && ["html", "htm"].includes(L.extOf(t.path))) return t;
+  return tabs.find(x => ["html", "htm"].includes(L.extOf(x.path))) || null;
+}
+function renderPreview() {
+  const device = L.deviceById(settings.device);
+  const frame = $("#pv-frame"), wrap = $("#pv-frame-wrap");
+  frame.width = device.width; frame.height = device.height;
+  wrap.style.width = device.width + "px"; wrap.style.height = device.height + "px";
+  const source = $("#pv-source").value;
+  if (source === "url") {
+    let url = $("#pv-url").value.trim();
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    frame.removeAttribute("srcdoc");
+    if (url) { frame.src = url; $("#pv-dims").textContent =
+      device.name + " · " + device.width + "×" + device.height + " · " + url; }
+    else $("#pv-dims").textContent = "Enter a URL to preview.";
+  } else {
+    const t = previewHtmlTab();
+    frame.removeAttribute("src");
+    if (t) {
+      frame.srcdoc = t.doc.getValue();
+      $("#pv-dims").textContent = device.name + " · " + device.width + "×" +
+        device.height + " · " + t.path;
+    } else {
+      frame.srcdoc = "<!DOCTYPE html><html><body style=\"font-family:sans-serif;" +
+        "color:#555;display:grid;place-items:center;height:100vh;margin:0;text-align:center\">" +
+        "<p>Open an HTML file to preview it here.</p></body></html>";
+      $("#pv-dims").textContent = device.name + " · " + device.width + "×" + device.height;
+    }
+  }
+  fitPreview();
+}
+function fitPreview() {
+  const stage = $("#pv-stage"), wrap = $("#pv-frame-wrap");
+  if (!stage || !settings.showRight) return;
+  const device = L.deviceById(settings.device);
+  const scale = L.previewScale(device, stage.clientWidth, stage.clientHeight, 28);
+  wrap.style.transform = "translate(-50%,-50%) scale(" + scale + ")";
+}
+
+/* ---------------- settings + token dialogs ---------------- */
+function switchRow(id, title, desc, on) {
+  return '<div class="set-row"><div class="grow"><div class="t">' + esc(title) + "</div>" +
+    (desc ? '<div class="d">' + esc(desc) + "</div>" : "") + "</div>" +
+    '<button class="switch' + (on ? " on" : "") + '" id="' + id + '" role="switch" aria-checked="' +
+    !!on + '" aria-label="' + esc(title) + '"></button></div>';
+}
+async function openSettings() {
+  const s = settings;
+  const body =
+    '<div class="field"><label>Theme</label><select id="set-theme">' +
+      Object.values(L.THEMES).map(t => '<option value="' + t.id + '"' +
+        (s.theme === t.id ? " selected" : "") + ">" + esc(t.label) + "</option>").join("") +
+    "</select></div>" +
+    '<div class="set-row"><div class="grow"><div class="t">Accent colour</div>' +
+      '<div class="d">Highlights, active tab, buttons</div></div>' +
+      L.ACCENTS.map(c => '<button data-accent="' + c + '" title="' + c + '" style="width:26px;' +
+        'height:26px;border-radius:50%;background:' + c + ";border:2px solid " +
+        (s.accent === c ? "var(--text-hi)" : "transparent") + '"></button>').join("") +
+      '<input type="color" id="set-accent" value="' + esc(s.accent) + '" title="Custom accent">' +
+    "</div>" +
+    '<div class="field"><label>Editor font size — <span id="set-font-val">' + s.fontSize +
+      'px</span></label><input type="range" id="set-font" min="10" max="24" step="1" value="' +
+      s.fontSize + '"></div>' +
+    '<div class="field"><label>Tab size</label><select id="set-tab">' +
+      [2, 4, 8].map(n => '<option value="' + n + '"' + (s.tabSize === n ? " selected" : "") +
+        ">" + n + " spaces</option>").join("") + "</select></div>" +
+    switchRow("set-linenums", "Line numbers", "", s.lineNumbers) +
+    switchRow("set-wrap", "Word wrap", "Wrap long lines instead of scrolling sideways", s.wordWrap) +
+    switchRow("set-left", "Project panel", "File tree on the left", s.showLeft) +
+    switchRow("set-bottom", "Console panel", "Console and problems at the bottom", s.showBottom) +
+    '<div class="field" style="margin-top:16px"><label>GitHub token</label>' +
+      '<div class="row"><span style="flex:1;color:var(--muted)">' +
+      (getToken() ? "A token is saved." : "No token saved.") + "</span>" +
+      '<button class="btn" id="set-token-btn">Manage token…</button></div>' +
+      '<div class="hint">Freya IDE ' + APP_VERSION + " · " + esc(UPDATE_REPO) + "</div></div>";
+  const done = showModal("Settings", body, [{ label: "Done", primary: true, value: true }]);
+  const apply = patch => { Object.assign(settings, patch); saveSettings(); };
+  $("#set-theme").onchange = e => apply({ theme: e.target.value });
+  $("#set-accent").oninput = e => apply({ accent: e.target.value });
+  $$("[data-accent]").forEach(b => b.onclick = () => {
+    apply({ accent: b.dataset.accent }); $("#set-accent").value = b.dataset.accent;
+    $$("[data-accent]").forEach(x => x.style.borderColor =
+      x === b ? "var(--text-hi)" : "transparent");
+  });
+  $("#set-font").oninput = e => {
+    $("#set-font-val").textContent = e.target.value + "px";
+    apply({ fontSize: +e.target.value });
+  };
+  $("#set-tab").onchange = e => apply({ tabSize: +e.target.value });
+  const bindSwitch = (id, key) => {
+    const el = $("#" + id);
+    el.onclick = () => {
+      apply({ [key]: !settings[key] });
+      el.classList.toggle("on", settings[key]);
+      el.setAttribute("aria-checked", !!settings[key]);
+    };
+  };
+  bindSwitch("set-linenums", "lineNumbers");
+  bindSwitch("set-wrap", "wordWrap");
+  bindSwitch("set-left", "showLeft");
+  bindSwitch("set-bottom", "showBottom");
+  $("#set-token-btn").onclick = () => { closeModal(null); openTokenDialog(); };
+  await done;
+}
+async function openTokenDialog() {
+  const has = !!getToken(), b = bridge();
+  const body =
+    "<p style=\"color:var(--muted)\">A GitHub personal access token lets Freya IDE list your " +
+    "repos, commit, manage branches and run Actions. Create one at github.com → Settings → " +
+    "Developer settings → Personal access tokens, with <b>repo</b> and <b>workflow</b> scopes " +
+    "(fine-grained: Contents, Actions and Metadata read/write on the repos you use).</p>" +
+    '<div class="field"><label>Token' + (has ? " (one is already saved — paste to replace)" : "") +
+    '</label><input id="tok-input" type="password" autocomplete="off" ' +
+    'placeholder="ghp_… or github_pat_…">' +
+    '<div class="hint">' + (b && typeof b.saveToken === "function"
+      ? "Stored encrypted by the Freya IDE app on this device."
+      : "Stored in this browser's local storage (testing mode).") +
+    " It is only ever sent to api.github.com.</div></div>";
+  const v = await showModal("GitHub token", body, [
+    ...(has ? [{ label: "Remove token", danger: true, value: "__remove__" }] : []),
+    { label: "Cancel", value: null },
+    { label: "Save token", primary: true, value: () => {
+        const s = $("#tok-input").value.trim();
+        return s ? s : undefined;
+      } }
+  ]);
+  if (v === "__remove__") { setToken(""); log("GitHub token removed."); toast("Token removed."); }
+  else if (v) {
+    setToken(v);
+    log("GitHub token saved. Checking it…");
+    try {
+      const me = await gh("/user");
+      log("Signed in to GitHub as " + me.login + ".", "ok");
+      toast("Signed in as " + me.login + ".");
+    } catch (e) { fail("Token saved, but GitHub did not accept it", e); }
+  }
+}
+
+/* ---------------- self-update ---------------- */
+async function checkForUpdates(manual) {
+  try {
+    const rel = await gh("/repos/" + UPDATE_REPO + "/releases/latest", { noToken: true });
+    const latest = String(rel.tag_name || "").replace(/^v/i, "");
+    if (latest && L.isNewerVersion(latest, APP_VERSION)) {
+      const asset = (rel.assets || []).find(a => /\.apk$/i.test(a.name)) ||
+                    (rel.assets || [])[0];
+      updateInfo = { version: latest,
+                     url: asset ? asset.browser_download_url : rel.html_url,
+                     fileName: asset ? asset.name : "freya-ide-" + latest + ".apk",
+                     page: rel.html_url };
+      $("#update-text").textContent =
+        "Freya IDE " + latest + " is available (you have " + APP_VERSION + ").";
+      $("#update-banner").classList.add("show");
+      log("Update available: " + latest + " (current " + APP_VERSION + ").");
+    } else {
+      updateInfo = null;
+      $("#update-banner").classList.remove("show");
+      if (manual) { toast("Freya IDE " + APP_VERSION + " is up to date."); }
+      log("Update check: " + APP_VERSION + " is the latest version.");
+    }
+    updateStatusBar();
+  } catch (e) {
+    // No releases yet (404) is normal for a brand-new repo — stay quiet unless asked.
+    if (manual) fail("Update check failed", e);
+    else log("Update check skipped: " + e.message, "warn");
+  }
+}
+$("#update-download").onclick = () => {
+  if (!updateInfo) return;
+  const b = bridge();
+  if (b && typeof b.downloadUpdate === "function") {
+    try { b.downloadUpdate(updateInfo.url, updateInfo.fileName);
+          log("Downloading update " + updateInfo.version + "…"); return; }
+    catch (e) { fail("Update download failed", e); }
+  }
+  window.open(updateInfo.url, "_blank");
+};
+$("#update-dismiss").onclick = () => $("#update-banner").classList.remove("show");
+
+/* ---------------- wiring + init ---------------- */
+function wireChrome() {
+  $("#tree-new-file").onclick = () => newFile();
+  $("#tree-refresh").onclick = () => pullRefresh();
+  $("#left-close").onclick = () => togglePanel("showLeft");
+  $("#bottom-close").onclick = () => togglePanel("showBottom");
+  $("#right-close").onclick = () => togglePanel("showRight");
+  $("#console-clear").onclick = () => { $("#console").innerHTML = ""; };
+  $("#st-branch").onclick = () => { if (isGitHub()) switchBranchPicker(); };
+  $("#st-update").onclick = () => checkForUpdates(true);
+  const showBottomTab = which => {
+    $("#btab-console").classList.toggle("on", which === "console");
+    $("#btab-problems").classList.toggle("on", which === "problems");
+    $("#console").style.display = which === "console" ? "" : "none";
+    $("#problems").style.display = which === "problems" ? "block" : "none";
+  };
+  $("#btab-console").onclick = () => showBottomTab("console");
+  $("#btab-problems").onclick = () => showBottomTab("problems");
+  $$(".strip-btn").forEach(b => b.onclick = () => {
+    if (settings.showRight && settings.rightPane === b.dataset.pane)
+      togglePanel("showRight");
+    else openRightPane(b.dataset.pane);
+  });
+  document.addEventListener("keydown", e => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (e.key === "Escape") { closeMenu(); if ($("#modal-back").classList.contains("show")) closeModal(null); }
+    if (!mod) return;
+    const k = e.key.toLowerCase();
+    if (k === "s") { e.preventDefault(); saveActive(); }
+    else if (k === "f" && !e.target.closest(".CodeMirror")) {
+      e.preventDefault(); if (cm) { cm.focus(); cm.execCommand("find"); }
+    }
+  });
+  window.addEventListener("beforeunload", e => {
+    if (tabs.some(tabDirty)) { e.preventDefault(); e.returnValue = ""; }
+  });
+  window.addEventListener("unhandledrejection", e => {
+    log("Something went wrong: " +
+        (e.reason && e.reason.message ? e.reason.message : String(e.reason)), "err");
+    e.preventDefault();
+  });
+}
+function init() {
+  $("#logo-ver").textContent = APP_VERSION;
+  buildMenus(); buildToolbar(); wireChrome(); initPreview();
+  if (typeof CodeMirror === "undefined") {
+    log("CodeMirror failed to load — check the cm/ files are in place.", "err");
+    document.body.insertAdjacentHTML("beforeend",
+      '<div style="position:fixed;inset:auto 16px 40px 16px;background:var(--bg3);' +
+      'border:1px solid var(--err);border-radius:10px;padding:16px;z-index:500;color:var(--text-hi)">' +
+      "The editor library (CodeMirror) did not load. Make sure the cm/ folder sits next to index.html.</div>");
+    return;
+  }
+  initEditor();
+  applySettings();
+  refreshChrome();
+  log("Freya IDE " + APP_VERSION + " ready.");
+  if (!getToken()) log("No GitHub token saved — local projects work offline; add a token in Settings for GitHub.");
+  checkForUpdates(false);
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</script>
+</body>
+</html>
